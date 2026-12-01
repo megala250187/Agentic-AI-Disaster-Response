@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DisasterResponseAI — Chennai Urban Flood Command</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">DR-AI</div>
+      <div>
+        <h1>Agentic Disaster Assessment &amp; Response</h1>
+        <p class="subtitle">
+          Region: <strong>Chennai, Tamil Nadu, India</strong> &middot;
+          Scenario: <strong>Urban Flood</strong> &middot;
+          CRS: <strong>EPSG:32644</strong>
+        </p>
+      </div>
+    </div>
+
+    <div class="auth-bar">
+      <span id="auth-status-pill" class="pill pill-warn">Unauthenticated (Read-Only)</span>
+      <input id="login-username" type="text" placeholder="Username" value="operator" aria-label="Username" />
+      <input id="login-password" type="password" placeholder="Password" value="ChennaiOp!2026" aria-label="Password" />
+      <button id="btn-login" class="btn btn-secondary">Sign In</button>
+    </div>
+  </header>
+
+  <section class="action-bar">
+    <div class="action-group">
+      <button id="btn-run-scenario" class="btn btn-primary">
+        Run Chennai Flood Sample Scenario
+      </button>
+      <button id="btn-sim-navic" class="btn btn-secondary">
+        Step Simulated NavIC Telemetry
+      </button>
+      <button id="btn-refresh" class="btn btn-ghost">Refresh All</button>
+    </div>
+    <div class="action-group">
+      <a href="/api/v1/gis/export.geojson" class="btn btn-outline">Export GeoJSON</a>
+      <a href="/api/v1/gis/export.csv" class="btn btn-outline">Export CSV</a>
+    </div>
+  </section>
+
+  <div id="status-banner" class="banner hidden"></div>
+
+  <main class="dashboard-grid">
+    <!-- Panel 1: UAV Image / Video Analysis -->
+    <section class="card">
+      <div class="card-header">
+        <h2>1. UAV Image &amp; Video Analysis</h2>
+        <span id="vision-mode-badge" class="pill pill-neutral">Awaiting Media</span>
+      </div>
+
+      <form id="upload-form" class="upload-controls">
+        <div class="file-row">
+          <input
+            id="media-file"
+            type="file"
+            accept=".jpg,.jpeg,.png,.mp4,.avi,.mov,.mkv"
+          />
+          <button type="submit" class="btn btn-primary">Analyze Upload</button>
+        </div>
+        <div class="options-row">
+          <label>
+            Confidence:
+            <input id="conf-slider" type="range" min="0.10" max="0.90" step="0.05" value="0.25" />
+            <span id="conf-value">0.25</span>
+          </label>
+          <label class="checkbox-label">
+            <input id="demo-toggle" type="checkbox" />
+            Force Simulated Detections
+          </label>
+        </div>
+      </form>
+
+      <div id="vision-sim-warning" class="banner banner-warn hidden"></div>
+
+      <div class="media-compare">
+        <div class="media-box">
+          <h3>Original Input</h3>
+          <img id="img-original" alt="Original disaster input" class="hidden" />
+          <p id="orig-placeholder" class="muted">Upload JPG/PNG/MP4 or run the sample Chennai scenario.</p>
+        </div>
+        <div class="media-box">
+          <h3>Annotated Output</h3>
+          <img id="img-annotated" alt="Annotated detections" class="hidden" />
+          <p id="ann-placeholder" class="muted">Bounding boxes, labels, and confidence appear here.</p>
+        </div>
+      </div>
+
+      <div id="video-frames-strip" class="video-strip hidden"></div>
+
+      <div class="assessment-box">
+        <div class="metrics-row" id="vision-metrics">
+          <div class="metric"><span class="metric-label">Detections</span><strong id="m-total">0</strong></div>
+          <div class="metric"><span class="metric-label">Avg Confidence</span><strong id="m-conf">0%</strong></div>
+          <div class="metric"><span class="metric-label">Water Ratio (CV)</span><strong id="m-water">-</strong></div>
+        </div>
+        <p id="vision-summary-text" class="summary-text muted">No analysis run yet.</p>
+        <p id="vision-disclaimer" class="disclaimer"></p>
+        <div id="vision-actions" class="hidden">
+          <button id="btn-assess-upload" class="btn btn-primary btn-sm">
+            Georeference Detections &amp; Run 5-Agent Assessment
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2: Interactive Chennai Map (OpenStreetMap + Leaflet) -->
+    <section class="card map-card">
+      <div class="card-header">
+        <h2>2. Chennai Open-Source GIS &amp; Flood Map</h2>
+        <span id="graph-source-badge" class="pill pill-neutral">OSM + NetworkX</span>
+      </div>
+      <div id="chennai-map"></div>
+      <div class="map-legend">
+        <span><i class="dot dot-flood"></i> Sample Flood Zones</span>
+        <span><i class="dot dot-det"></i> Georeferenced Detections (&plusmn;m)</span>
+        <span><i class="dot dot-uav"></i> Simulated NavIC UAV</span>
+        <span><i class="dot dot-unit"></i> Rescue Units</span>
+        <span><i class="dot dot-route"></i> Safe NetworkX Route</span>
+      </div>
+    </section>
+
+    <!-- Panel 3: NavIC Telemetry & Incident Prioritisation -->
+    <section class="card">
+      <div class="card-header">
+        <h2>3. NavIC Telemetry &amp; Prioritised Incidents</h2>
+        <span class="pill pill-warn">SIMULATED TELEMETRY</span>
+      </div>
+
+      <div id="navic-card" class="subpanel">
+        <h3>Latest Signed NavIC Fix (Simulated)</h3>
+        <div id="navic-details" class="kv-grid muted">No telemetry ingested yet.</div>
+      </div>
+
+      <div class="subpanel">
+        <h3>Prioritised Incidents</h3>
+        <div id="incidents-list" class="stack-list muted">No active incidents yet.</div>
+      </div>
+    </section>
+
+    <!-- Panel 4: 5 Coordinated Agents, HITL Approvals & Audit Log -->
+    <section class="card">
+      <div class="card-header">
+        <h2>4. Coordinated AI Agents &amp; HITL Dispatch</h2>
+        <span class="pill pill-info">Human Approval Required</span>
+      </div>
+
+      <div class="subpanel">
+        <h3>5-Agent Assessment Pipeline</h3>
+        <div id="agents-list" class="stack-list muted">Run assessment or sample scenario to inspect agent reasoning.</div>
+      </div>
+
+      <div class="subpanel">
+        <h3>Rescue Team Recommendations (HITL Gate)</h3>
+        <div id="proposals-list" class="stack-list muted">No pending dispatch proposals.</div>
+      </div>
+
+      <div class="subpanel">
+        <h3>Security &amp; Operations Audit Log</h3>
+        <div id="audit-list" class="audit-list muted">No audit events recorded yet.</div>
+      </div>
+    </section>
+  </main>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

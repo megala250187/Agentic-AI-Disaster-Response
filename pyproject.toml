@@ -48,7 +48,8 @@ asyncio_default_fixture_loop_scope = "function"
 target-version = "py311"
 line-length = 100
 src = ["backend"]
-
+[tool.vercel]
+entrypoint = "backend.app.main:app"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S", "ASYNC"]
 ignore = ["S101"]
